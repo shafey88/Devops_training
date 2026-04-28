@@ -1,0 +1,65 @@
+version: '3'
+
+services:
+  db:
+    image: postgres:13
+    container_name: django_db
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - django_network    
+    restart: unless-stopped
+
+  app:
+    build: .
+    container_name: django_app
+    command: gunicorn Blog.wsgi:application --bind 0.0.0.0:8000
+    volumes:
+      - .:/app
+      - static_volume:/app/static
+      - media_volume:/app/media
+    expose:
+      - "8000"
+    depends_on:
+      - db
+    networks:
+      - django_network    
+    environment:
+      - DJANGO_SETTINGS_MODULE=Blog.settings      
+      - DB_NAME=postgres
+      - DB_USER=postgres
+      - DB_PASSWORD=postgres
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DEBUG=1
+    restart: unless-stopped
+
+  nginx:
+    image: nginx:alpine
+    container_name: django_nginx
+    ports:
+      - "8000:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_volume:/static
+      - media_volume:/media
+    depends_on:    
+      - app
+    networks:
+      - django_network
+    restart: unless-stopped
+
+networks:
+  django_network:
+    driver: bridge    
+
+volumes:
+  postgres_data:
+  static_volume:
+  media_volume:
